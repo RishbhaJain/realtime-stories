@@ -9,6 +9,7 @@ export function updateInteractions(subjects, dt, stage) {
   const positions = new Map([...live].map(([id, s]) => { const p = position(s); return [id, { x: p.x, z: p.z }]; }));
   dt = Math.max(0, Math.min(dt, .1));
   for (const [id, subject] of live) {
+    if (subject.instances[0]?.actionOwned) continue; // Persistent runtime is the sole pose writer.
     const relation = subject.plan.interaction, p = positions.get(id);
     if (!relation) {
       if (subject.interaction) {

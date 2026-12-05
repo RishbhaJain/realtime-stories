@@ -21,7 +21,7 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     input = { page: input, active: key, work: legacyOptions.work === true };
     key = request; request = legacyRequest;
   }
-  const { page = input?.draft, story = [], active = [], setting = null, built = true, work = false } = input ?? {};
+  const { page = input?.draft, story = [], active = [], setting = null, built = true, work = false, persistent=false } = input ?? {};
   if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
   if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS)) return [400, { error: 'Invalid story pages.' }];
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
@@ -34,7 +34,7 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     if (result[0] === 200) calls.push({ questions: Object.keys(questions).length, tokens: result[1].tokens, ms: result[1].ms });
     return result;
   };
-  const first = await ask({ ...sceneQuestions(), ...(context && samePlaceQuestion()), ...presenceQuestions(), ...details(onStage, {work: work === true, cast: onStage}), ...mainQuestion(onStage) });
+  const first = await ask({ ...sceneQuestions(), ...(context && samePlaceQuestion()), ...presenceQuestions(), ...details(onStage, {work: work === true, cast: onStage,persistent:persistent===true}), ...mainQuestion(onStage) });
   if (first[0] !== 200) return first;
   const answers = { ...first[1].answers };
   const cast = [...selectSubjects(answers, new Set(onStage))];
@@ -46,8 +46,8 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     // A new arrival may be the main subject, so the choice is asked again over the whole cast.
     // Interaction targets and placements are chosen among the whole cast, so those already
     // on stage are asked again once someone arrives (the first answers could not name them).
-    const retarget = arriving.length ? Object.assign({}, ...onStage.map(id => ({ ...(work === true && workQuestions(byId.get(id), cast)), ...placementQuestions(byId.get(id), cast) }))) : {};
-    const second = await ask({ ...details(arriving, {work: work === true, cast}), ...retarget, ...(arriving.length && mainQuestion(cast)), ...build });
+    const retarget = arriving.length ? Object.assign({}, ...onStage.map(id => ({ ...(work === true && workQuestions(byId.get(id), cast,{persistent:persistent===true})), ...placementQuestions(byId.get(id), cast) }))) : {};
+    const second = await ask({ ...details(arriving, {work: work === true, cast,persistent:persistent===true}), ...retarget, ...(arriving.length && mainQuestion(cast)), ...build });
     if (second[0] !== 200) return second;
     Object.assign(answers, second[1].answers);
   }

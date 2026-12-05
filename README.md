@@ -160,6 +160,12 @@ See `docs/SCENE_STATE_AND_INTERACTIONS.md` for the broader object/relationship/
 executor design; arbitrary pairwise interactions and bystander dependencies are
 not yet implemented.
 
+## Persistent action pilot
+
+Open `/client/scene/action-lab.html` for an offline sequence using the same farmer and props through pickup, held motion, carrying, placement and hand withdrawal. The preview exposes 30 registered action types across body clips, movement, contact and object states, with explicit failure evidence.
+
+Open `/?runtime=1` to try the persistent executor in the storybook using the existing Jev API. This mode adds typed placement/stand-up intents and preserves cast/layout anchors within the same place. See [docs/PERSISTENT_ACTIONS.md](docs/PERSISTENT_ACTIONS.md) for scope, run instructions and remaining contact, navigation and replay limitations, and [docs/ACTION_RUNTIME_ARCHITECTURE.md](docs/ACTION_RUNTIME_ARCHITECTURE.md) for the extension plan.
+
 ## Layout
 
 ```

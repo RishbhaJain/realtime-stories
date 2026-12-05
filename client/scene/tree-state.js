@@ -6,8 +6,9 @@ import {inferTrunk} from './contact-fit.js';
 
 // Procedural rigid tipping, not a fracture/physics simulation. Reconstruct from
 // the standing matrix every frame so repeated requests never accumulate rotation.
-export function createTreeFall(target,{actorPosition,duration=1.4}={}) {
+export function createTreeFall(target,{actorPosition,duration=1.4,groundHeight=0}={}) {
   if(!Number.isFinite(duration)||duration<=0)throw Error('Fall duration must be positive.');
+  if(!Number.isFinite(groundHeight))throw Error('Ground height must be finite.');
   target.updateWorldMatrix(true,true);
   const standing=target.matrixWorld.clone(),trunk=inferTrunk(target);
   const base=new THREE.Vector3(trunk.center.x,trunk.bottom,trunk.center.z);
@@ -37,7 +38,7 @@ export function createTreeFall(target,{actorPosition,duration=1.4}={}) {
     // Allow the canopy to settle against the lab's flat ground. This is a
     // geometric non-penetration correction, not an inertial collision response.
     const low=new THREE.Box3().setFromObject(target,true).min.y;
-    if(low<0){world.elements[13]-=low;apply();}
+    if(low<groundHeight){world.elements[13]+=groundHeight-low;apply();}
   }
   return {set,tick,get angle(){return angle;},get done(){return Math.abs(angle-goal)<1e-8;},get desired(){return goal?'fallen':'standing';},base,direction};
 }

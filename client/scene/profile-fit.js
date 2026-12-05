@@ -125,10 +125,10 @@ export function fitProfile(rig,method) {
     return rig.result={status:placementPasses(m)?'pass':'fail',gapM:m.strikeError,cycleDepthM:m.maxCycleTipPenetration,groundErrorM:null,attachmentDriftM:null,eventPhase:rig.eventPhase,scope:'Strike placement and penetration proxies only.'};
   }
   const actorScale=c.actorScale??1,targetScale=c.targetScale??1,yaw=c.yaw??0;
-  if(![actorScale,targetScale,yaw,c.x??0,c.z??0].every(Number.isFinite)||actorScale<=0||targetScale<=0)throw Error('Transforms must be finite and scales positive.');
+  if(![actorScale,targetScale,yaw,c.x??0,c.z??0,c.targetY??0].every(Number.isFinite)||actorScale<=0||targetScale<=0)throw Error('Transforms must be finite and scales positive.');
   rig.actor.pivot.position.set(0,0,0);rig.actor.pivot.rotation.set(0,0,0);rig.actor.pivot.scale.setScalar(actorScale);
   rig.actor.actions[rig.profile.action].setEffectiveWeight(1);rig.actor.actions.idle.setEffectiveWeight(0);
-  rig.target.position.set(c.x??0,rig.pedestal?.size.y??0,c.z??0);rig.target.rotation.y=yaw;rig.target.scale.setScalar(targetScale);
+  rig.target.position.set(c.x??0,c.targetY??rig.pedestal?.size.y??0,c.z??0);rig.target.rotation.y=yaw;rig.target.scale.setScalar(targetScale);
   if(rig.pedestal){rig.pedestal.instances[0].pivot.position.set(c.x??0,0,c.z??0);rig.pedestal.instances[0].pivot.rotation.y=yaw;}
   rig.rawPose(0);
   const initial={p:rig.target.position.clone(),q:rig.target.quaternion.clone(),s:rig.target.scale.clone()};

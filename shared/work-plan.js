@@ -1,11 +1,13 @@
 import {byId} from './catalog/index.js';
 import {readAssetStates} from './asset-state.js';
+import {compilePersistentWorkPlan} from './persistent-work-plan.js';
 
 const profiles={chop:'strike',pick_up:'grasp',sit:'support',carry:'carry'};
 const bad=reason=>({status:'blocked',reason});
 // Size is a score: 2 is "normal" and becomes scale 1. A live answer near 2 (a table scored 1.8 is about 0.9×) is still that size.
 const normalSize=subject=>subject?.count===1&&Number.isFinite(subject.scale)&&subject.scale>0&&Math.abs(Math.log2(subject.scale))<.375;
-export function compileWorkPlan(scene,answers) {
+export function compileWorkPlan(scene,answers,{persistent=false}={}) {
+  if(persistent)return compilePersistentWorkPlan(scene,answers);
   const people=scene.subjects.filter(p=>byId.get(p.id)?.actions==='humanoid'&&['quaternius','mixamo'].includes(byId.get(p.id)?.rig));
   const trees=scene.subjects.filter(p=>byId.get(p.id)?.category==='plants/trees');
   const fallen=trees.filter(p=>readAssetStates(byId.get(p.id),answers).posture==='fallen');

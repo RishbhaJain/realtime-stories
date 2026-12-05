@@ -224,11 +224,12 @@ export async function createStage(canvas) {
   const target = { light, grade: new THREE.Color(1, 1, 1), fov: 38 };
   const now = { ...blendPresets(LIGHT_PRESETS, { day: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, stars: 0 };
   const subjects = new Map();
+  let persistentActions = false;
   // waveAt(x, z): the sea's wave height there (see place.js), which subjects afloat on the sea ride.
   const stage = { pathLength: 6, circleRadius: 4, extent: 4, waveAt: (x, z) => place.waveAt(x, z) };
   let plan = null, order = [], anchors = new Set();
   // A fitted interaction rig replaces the catalog copies of its participants.
-  let workRoot = null, workAnchor = null, workTick = () => {};
+  let workRoot = null, workAnchor = null, workTick = () => {}, actionTick = () => {};
   const workHidden = new Set();
   function syncWork() {
     for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !workHidden.has(id);
@@ -286,8 +287,13 @@ export async function createStage(canvas) {
     // A saved page may name models the catalog no longer has; they are left out.
     next = { ...next, subjects: next.subjects.filter(s => byId.has(s.id)) };
     const samePage = shown?.story === page?.story && shown?.index === page?.index;
+    const continuingScene = persistentActions && shown?.story === page?.story && plan?.setting === next.setting;
+    if (continuingScene) {
+      const incoming = new Set(next.subjects.map(s => s.id));
+      next = { ...next, subjects: [...next.subjects, ...plan.subjects.filter(s => !incoming.has(s.id))] };
+    }
     if (!samePage) for (const subject of subjects.values()) if (subject) subject.interaction = null;
-    anchors = samePage ? continuingParticipants(subjects, next) : new Set();
+    anchors = continuingScene ? new Set([...subjects].filter(([, s]) => s && !s.leaving).map(([id]) => id)) : samePage ? continuingParticipants(subjects, next) : new Set();
     plan = next;
     shown = page;
     aside = null;
@@ -665,6 +671,7 @@ export async function createStage(canvas) {
       sources.push(...subject.sources());
       if (subject.gone) { subject.dispose(); subjects.delete(id); layout(); }
     }
+    actionTick(dt);
     // Anything standing between the camera and the main subject turns see-through
     // (except the shoulder an over-the-shoulder shot looks past), and anything the
     // camera is inside disappears.
@@ -766,6 +773,10 @@ export async function createStage(canvas) {
       post.compile(root).then(show, show);
     },
     setWorkTick(fn) { workTick = fn; },
+    setPersistentActions(value) { persistentActions = value; },
+    setActionTick(fn) { actionTick = fn; },
+    actionSubjects: () => [...subjects.values()].filter(s => s && !s.leaving),
+    actionGroundAt: (x, z) => place.heightAt(x, z),
     // Shows or hides the start screen (the floating book and its sky).
     setIntro: on => intro.setActive(on),
     // Moves the start screen's camera into the book's pages (the first page is being written) or back out.

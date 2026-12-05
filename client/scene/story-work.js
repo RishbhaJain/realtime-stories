@@ -1,7 +1,7 @@
 // The story page asks for the same opt-in work questions as the agent lab,
 // then hides the catalog copies that the fitted rig replaces.
 
-export function storySceneBody(next, previous) {
+export function storySceneBody(next, previous, {persistent=false}={}) {
   return {
     page: next.text,
     story: next.story,
@@ -9,6 +9,7 @@ export function storySceneBody(next, previous) {
     setting: previous.setting,
     built: previous.build != null,
     work: true,
+    ...(persistent?{persistent:true}:{}),
   };
 }
 

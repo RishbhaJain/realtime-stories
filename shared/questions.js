@@ -215,11 +215,11 @@ export const moves = subject => Boolean(subject.clips || subject.travel || subje
 
 // The object interaction questions. cast: the ids drawn on this page, so the target
 // is chosen among them (default: the whole catalog, for the debug panel).
-export function workQuestions(subject, cast = subjects.map(s => s.id)) {
+export function workQuestions(subject, cast = subjects.map(s => s.id), {persistent=false} = {}) {
   const id = subject.id, name = 'the ' + subject.label, q = {};
   if (!(subject.actions === 'humanoid' && ['quaternius','mixamo'].includes(subject.rig))) return q;
   q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions; unsupported for a different object interaction.`, {
-    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up a small loose object and keep holding it', sit: 'Sit on a seat', carry: 'Pick up a small object, walk with it to another place, and set it down', unsupported: 'Another object interaction, such as give, hug, kick or open',
+    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up a small loose object and keep holding it', sit: 'Sit on a seat', carry: 'Pick up a small object, walk with it to another place, and set it down', ...(persistent?{place:'Place an already held item on a surface',stand:'Stand up from the current seat'}:{}), unsupported: 'Another object interaction, such as give, hug, kick or open',
   });
   q[id + '.work_target'] = choice(`Which model does ${name} act on directly: the seat sat on, the tree chopped, the item picked up or carried? Not a model merely near, in front of or on top of it.`,
     {none:'No target',...Object.fromEntries(cast.filter(c=>c!==id&&byId.has(c)).map(c=>[c,byId.get(c).label]))});
@@ -227,7 +227,7 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
     ground:'On the ground, or no support stated',crate:'On top of a wooden crate',coffee_table:'On top of a coffee table',unsupported:'On another support surface',
   });
   q[id + '.work_destination'] = choice(`Where does ${name} set a carried object down? Use none unless the text names that destination.`, {
-    none:'No destination, or this is not a carry',crate:'On top of a wooden crate',coffee_table:'On top of a coffee table',
+    none:'No destination, or this is not a carry',...(persistent?Object.fromEntries(cast.filter(id=>byId.get(id)?.category==='objects/furniture/tables'||id==='crate').map(id=>[id,byId.get(id).label])):{crate:'On top of a wooden crate',coffee_table:'On top of a coffee table'}),
   });
   return q;
 }
@@ -247,7 +247,7 @@ export function placementQuestions(subject, cast = []) {
   };
 }
 
-export function detailQuestions(subject, {work = false, cast} = {}) {
+export function detailQuestions(subject, {work = false, cast, persistent=false} = {}) {
   const id = subject.id, name = 'the ' + subject.label, q = {};
   Object.assign(q, assetStateQuestions(subject, {work}));
   if (!subject.single) q[id + '.count'] = choice(`How many of ${subject.label} does the scene show? One unless the text says otherwise.`, COUNTS);
@@ -266,7 +266,7 @@ export function detailQuestions(subject, {work = false, cast} = {}) {
     q[id + '.target'] = choice(`Which object does ${name} approach or follow? Choose none if it does neither.`,
       { none: 'No target', ...Object.fromEntries(subjects.filter(s => s.id !== id).map(s => [s.id, s.label])) });
   }
-  if (work) Object.assign(q, workQuestions(subject, cast));
+  if (work) Object.assign(q, workQuestions(subject, cast, {persistent}));
   if (cast) Object.assign(q, placementQuestions(subject, cast));
   if (subject.gestures) q[id + '.gesture'] = choice(`Which gesture or posture does ${name} add?`, { none: 'No particular gesture', ...subject.gestures });
   if (subject.colors) q[id + '.color'] = choice(`What color does the text ask for ${name}? Use original when no color is stated for this ${subject.label}, even if other things have colors.`, COLORS);

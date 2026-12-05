@@ -1,6 +1,6 @@
 # Persistent story actions
 
-Status: proposed design, ready for implementation. This branch adds this design document only; the runtime below does not yet exist.
+Status: the persistent execution foundation and opt-in storybook bridge are implemented. See [PERSISTENT_ACTIONS.md](PERSISTENT_ACTIONS.md) for the shipped scope, previews and limitations. Streaming expansion, durable timeline replay and broader navigation/contact work below remain proposed.
 
 Base: upstream `yoonoolee/fun-with-3d-buildings` main at `315c223a0a3c7ea84a7c8cc76c55cd9a18ab24d5`, verified on December 4, 2026 (Pacific time). The design builds on the sitting IK, multiple sitters/seats, storybook import/export and rendering improvements in that revision.
 

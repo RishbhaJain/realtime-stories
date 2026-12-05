@@ -8,6 +8,7 @@ import { createPanel } from './panel.js';
 import { createGallery } from './gallery.js';
 import { loadStories, saveStory, deleteStory, deleteAllStories, newStoryId, storybookFile, storybookFileName, parseStorybook, importStories, MAX_IMPORT_BYTES } from './stories.js';
 import { createStoryAgent } from './story-agent.js';
+import { createPersistentStory } from './persistent-story.js';
 import { prepareWork } from './prepare-work.js';
 import { loadFile } from './subject.js';
 import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from './story-work.js';
@@ -57,10 +58,16 @@ const workAgent = createStoryAgent({
   },
 });
 stage.setWorkTick(dt => workAgent.tick(dt));
+const persistent = new URLSearchParams(location.search).get('runtime') === '1' ? createPersistentStory({
+  stage, load: loadFile,
+  onState(state) { setStatus(['blocked', 'failed'].includes(state.phase) ? 'error' : 'done', state.message); },
+}) : null;
 let configured = false;
 
-function showWork(work, revision) {
+function showWork(work, revision, scenePlan) {
   if (revision !== workAgent.revision) return;
+  if (persistent) return persistent.apply(work, { scene: scenePlan ?? drawn?.plan ?? pages()[shownIndex()]?.plan ?? EMPTY_PLAN, scope: `page-${shownIndex()}`, isCurrent: () => revision === workAgent.revision });
+  if(work?.intents){setStatus('done','Open continuous story mode to play this page’s actions.');return;}
   if (work?.status !== 'ready') {
     pendingIntent = null;
     if (workAgent.state.phase !== 'idle') workAgent.clear();
@@ -120,6 +127,7 @@ const shownIndex = () => viewing ?? (draft() ? pages().length : pages().length -
 
 function show(saved) {
   const plan = upgradePlan(saved);
+  persistent?.scene(plan.setting);
   previous = remember(plan);
   missing.hidden = plan.unlisted < UNLISTED;
   stage.setIntro(false);
@@ -146,19 +154,23 @@ async function evaluate(next) {
     let plan, work, body = null;
     if (canned) {
       plan = interpret(canned.answers, previous);
-      work = compileWorkPlan(plan, canned.answers);
+      work = compileWorkPlan(plan, canned.answers, {persistent:Boolean(persistent)});
     } else {
       const response = await fetch('/api/scene', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(storySceneBody(next, previous)),
+        body: JSON.stringify(storySceneBody(next, previous, {persistent:Boolean(persistent)})),
       });
       body = await response.json();
       if (!response.ok) throw new Error(body.error ?? response.statusText);
       if (next.generation !== generation) return;
       plan = interpret(body.answers, previous);
-      work = compileWorkPlan(plan, body.answers);
+      work = compileWorkPlan(plan, body.answers, {persistent:Boolean(persistent)});
     }
     if (next.generation !== generation) return;
+    if(persistent&&work.requiredAssets?.length){
+      const required=interpret(Object.fromEntries(work.requiredAssets.filter(id=>!plan.subjects.some(s=>s.id===id)).map(id=>[id+'.present',{noul:1}]))).subjects;
+      if(required.length)plan={...plan,subjects:[...plan.subjects,...required]};
+    }
     const page = pages()[next.index];
     if (page?.text === next.text) { page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
     // A draft erased meanwhile must not count as drawn: pasting the same sentence again would skip the action.
@@ -169,13 +181,14 @@ async function evaluate(next) {
     await showWork(work, revision);
     prefetch ??= stage.prefetch(subjects);
     const ms = Math.round(performance.now() - started);
-    if (work.status === 'blocked' || workAgent.state.phase === 'blocked') setStatus('error', work.reason || workAgent.state.message);
+    if (persistent && ['blocked', 'failed'].includes(persistent.state.phase)) setStatus('error', persistent.state.message);
+    else if (work.status === 'blocked' || workAgent.state.phase === 'blocked') setStatus('error', work.reason || workAgent.state.message);
     else if (canned) setStatus('done', 'offline fit · no API key');
     else setStatus('done', page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`);
   } catch (error) {
     if (next.generation !== generation || next.index !== shownIndex()) return;
     pendingIntent = null;
-    if (workAgent.state.phase !== 'idle') workAgent.clear();
+    if (!persistent && workAgent.state.phase !== 'idle') workAgent.clear();
     // The box may already be back on a sentence that can play, for example the period was put back.
     if (!sameJob(job(draft()), next)) { drawDraft(); return; }
     panel.fail(String(error.message));
@@ -193,7 +206,7 @@ function showPage(index) {
   if (!page) return;
   if (page.plan) {
     show(page.plan);
-    showWork(page.work, workAgent.revision);
+    showWork(page.work, workAgent.revision, page.plan);
     const last = index === pages().length - 1;
     setStatus('done', `page ${index + 1} of ${pages().length}` + (last && !draft() ? ' · write what happens next' : ''));
   } else {
@@ -228,6 +241,7 @@ function goTo(index) {
   const count = pages().length;
   if (index < 0 || index > count || (index === count && !draft())) return;
   clearTimeout(debounce);
+  persistent?.clear();
   viewing = index < count && !(index === count - 1 && !draft()) ? index : null;
   if (index < count) showPage(index);
   else drawDraft();
@@ -271,6 +285,7 @@ function onInput() {
   // The fitted farmer stays in the scene unless the rig is cleared; the book is a separate layer.
   // Forget the draft too, so pasting the same sentence plays it again.
   drawn = null;
+  persistent?.clear();
   workAgent.clear();
   pendingIntent = null;
   previous = remember(EMPTY_PLAN);
@@ -297,6 +312,7 @@ function addPage() {
 // Opens a saved story at its latest page, or a blank one.
 function openStory(saved, keepLibrary = false) {
   generation++;
+  persistent?.clear();
   queue = [];
   requested = drawn = null;
   viewing = null;

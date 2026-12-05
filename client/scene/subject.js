@@ -396,6 +396,9 @@ export class Subject {
       instance.grow = damp(instance.grow, fading ? 0 : 1, 6, dt);
       this.instanceOffset(i, instance, footprint);
       const pivot = instance.pivot;
+      // A persistent controller owns this pivot and skeleton. Continue material
+      // effects/fading below, but never let the normal plan overwrite its pose.
+      if (!instance.actionOwned) {
       pivot.scale.setScalar(Math.max(1e-4, s.scale * instance.grow * (this.def.patch ? .75 + .5 * ((instance.phase * 0.618) % 1) : 1)));
       pivot.rotation.y = s.yaw + (this.def.patch ? instance.phase * 3.7 : 0);
       pivot.position.copy(instance.offset).applyAxisAngle(AXES.y, s.yaw);
@@ -440,6 +443,7 @@ export class Subject {
       instance.mixer.timeScale = s.pace;
       if (instance.toggle) instance.toggle.time = s.toggle * instance.toggle.openTime;
       instance.mixer.update(dt);
+      }
 
       instance.spinAngle = (instance.spinAngle ?? 0) + dt * s.spin * s.pace * (def.spin?.rps ?? 0) * Math.PI * 2;
       for (const { node, base } of instance.spinners) node.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(AXES[def.spin.axis], instance.spinAngle));
